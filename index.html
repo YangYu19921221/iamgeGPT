@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GPT Image Studio</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          brand: {
+            50:  '#f5f3ff',
+            100: '#ede9fe',
+            200: '#ddd6fe',
+            300: '#c4b5fd',
+            400: '#a78bfa',
+            500: '#8b5cf6',
+            600: '#7c3aed',
+            700: '#6d28d9',
+            800: '#5b21b6',
+            900: '#4c1d95'
+          }
+        },
+        fontFamily: {
+          sans: ['ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif']
+        },
+        boxShadow: {
+          glow: '0 0 0 1px rgba(124,58,237,.15), 0 10px 40px -10px rgba(124,58,237,.35)'
+        }
+      }
+    }
+  }
+</script>
+<style>
+  html, body { height: 100%; }
+  body {
+    background:
+      radial-gradient(1200px 600px at -10% -20%, rgba(139,92,246,.18), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(236,72,153,.15), transparent 60%),
+      radial-gradient(900px 500px at 50% 120%, rgba(59,130,246,.15), transparent 60%),
+      #0b0b14;
+    color: #e5e7eb;
+  }
+  .glass {
+    background: rgba(20, 20, 32, 0.6);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .field {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.10);
+    color: #f3f4f6;
+  }
+  .field:focus {
+    outline: none;
+    border-color: rgba(167,139,250,0.6);
+    box-shadow: 0 0 0 4px rgba(139,92,246,0.18);
+  }
+  .tab-btn[data-active="true"] {
+    background: linear-gradient(135deg, #7c3aed, #ec4899);
+    color: white;
+    box-shadow: 0 8px 24px -8px rgba(236,72,153,.5);
+  }
+  .tab-btn[data-active="false"] {
+    background: rgba(255,255,255,0.04);
+    color: #cbd5e1;
+  }
+  .drop-zone {
+    border: 2px dashed rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.03);
+    transition: all .2s ease;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: rgba(167,139,250,0.7);
+    background: rgba(139,92,246,0.08);
+  }
+  .scrollbar::-webkit-scrollbar { width: 8px; height: 8px;}
+  .scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 8px;}
+  .scrollbar::-webkit-scrollbar-track { background: transparent;}
+  .spinner {
+    width: 22px; height: 22px;
+    border: 2px solid rgba(255,255,255,.25);
+    border-top-color: white;
+    border-radius: 9999px;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg);} }
+  .grad-text {
+    background: linear-gradient(135deg,#a78bfa,#f472b6,#60a5fa);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .img-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .chip {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+</style>
+</head>
+<body class="font-sans">
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+
+  <!-- File:// CORS warning -->
+  <div id="fileWarn" class="hidden mb-5 rounded-xl border border-amber-400/30 bg-amber-500/10 text-amber-100 px-4 py-3 text-sm">
+    <p class="font-semibold mb-1">⚠️ 你正在用 <code class="bg-black/30 px-1 rounded">file://</code> 打开,会触发浏览器 CORS 拦截</p>
+    <p class="text-amber-100/80 text-xs leading-relaxed">
+      请在终端运行下面命令启动本地代理(0 依赖,需要 Python 3),会自动打开浏览器:
+    </p>
+    <pre class="mt-2 text-[12px] bg-black/40 rounded-lg p-2.5 overflow-x-auto"><code>python3 server.py</code></pre>
+  </div>
+
+  <!-- Header -->
+  <header class="flex items-center justify-between mb-8">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-pink-500 flex items-center justify-center shadow-glow">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5a2 2 0 0 0-2.83 0L5 21"/></svg>
+      </div>
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold grad-text leading-tight">GPT Image Studio</h1>
+        <p class="text-xs text-slate-400">文生图 · 图生图 · 多图融合</p>
+      </div>
+    </div>
+    <a href="https://platform.openai.com/docs/api-reference/images" target="_blank" rel="noreferrer"
+       class="hidden sm:inline-flex items-center gap-2 text-xs text-slate-400 hover:text-slate-200 transition">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14L21 3"/><path d="M21 14v7H3V3h7"/></svg>
+      API Reference
+    </a>
+  </header>
+
+  <!-- Connection -->
+  <section class="glass rounded-2xl p-5 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+      <div class="md:col-span-5">
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Base URL</label>
+        <select id="baseUrl" class="field w-full px-3 py-2.5 rounded-lg text-sm">
+          <option value="https://pikachu.claudecode.love">https://pikachu.claudecode.love</option>
+          <option value="https://dk.claudecode.love">https://dk.claudecode.love</option>
+        </select>
+      </div>
+      <div class="md:col-span-5">
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">API Key</label>
+        <div class="relative">
+          <input id="apiKey" type="password" class="field w-full px-3 py-2.5 pr-10 rounded-lg text-sm"
+                 placeholder="sk-..." />
+          <button type="button" id="toggleKey" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-1.5"
+                  title="显示/隐藏">
+            <svg id="eyeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="md:col-span-2">
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Model</label>
+        <input id="model" type="text" class="field w-full px-3 py-2.5 rounded-lg text-sm"
+               placeholder="gpt-image-2" value="gpt-image-2" />
+      </div>
+    </div>
+    <div class="flex items-center justify-between mt-3">
+      <p class="text-[11px] text-slate-500">配置仅保存在你的浏览器 (localStorage),不会上传到任何服务器</p>
+      <button id="clearStorage" class="text-[11px] text-slate-500 hover:text-rose-400 transition">清除已保存</button>
+    </div>
+  </section>
+
+  <!-- Tabs -->
+  <div class="flex flex-wrap gap-2 mb-5">
+    <button class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition" data-tab="t2i" data-active="true">
+      <span class="inline-flex items-center gap-2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+        文生图
+      </span>
+    </button>
+    <button class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition" data-tab="i2i" data-active="false">
+      <span class="inline-flex items-center gap-2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+        图生图
+      </span>
+    </button>
+    <button class="tab-btn px-4 py-2 rounded-xl text-sm font-medium transition" data-tab="multi" data-active="false">
+      <span class="inline-flex items-center gap-2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="14" height="14" rx="2"/><rect x="7" y="7" width="14" height="14" rx="2"/></svg>
+        多图融合
+      </span>
+    </button>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+    <!-- Left: form -->
+    <section class="glass rounded-2xl p-5 lg:col-span-2">
+
+      <!-- Image upload (i2i / multi) -->
+      <div id="uploadBlock" class="hidden mb-4">
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">
+          <span id="uploadLabel">参考图</span>
+          <span id="uploadHint" class="text-slate-500 font-normal">(支持 PNG/JPG/WEBP)</span>
+        </label>
+        <label for="fileInput" id="dropZone" class="drop-zone rounded-xl flex flex-col items-center justify-center text-center p-6 cursor-pointer">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400 mb-2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <p class="text-sm text-slate-300">点击或拖放图片到这里上传</p>
+          <p class="text-[11px] text-slate-500 mt-0.5" id="uploadCounter">未选择文件</p>
+        </label>
+        <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+        <div id="thumbList" class="mt-3 grid grid-cols-3 gap-2"></div>
+      </div>
+
+      <!-- Prompt -->
+      <label class="block text-xs font-medium text-slate-300 mb-1.5">Prompt</label>
+      <textarea id="prompt" rows="6" class="field w-full px-3 py-2.5 rounded-lg text-sm resize-y scrollbar"
+        placeholder="描述你想生成的画面,越具体越好..."></textarea>
+      <div class="flex items-center justify-between mt-1.5">
+        <p class="text-[11px] text-slate-500"><span id="charCount">0</span> / 1000</p>
+        <button id="clearPrompt" class="text-[11px] text-slate-500 hover:text-slate-300 transition">清空</button>
+      </div>
+
+      <!-- Params -->
+      <div class="grid grid-cols-2 gap-3 mt-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">尺寸 Size</label>
+          <select id="size" class="field w-full px-3 py-2.5 rounded-lg text-sm">
+            <option value="auto">auto (自动)</option>
+            <option value="1024x1024" selected>1024 × 1024 (方形)</option>
+            <option value="1536x1024">1536 × 1024 (横向)</option>
+            <option value="1024x1536">1024 × 1536 (纵向)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">质量 Quality</label>
+          <select id="quality" class="field w-full px-3 py-2.5 rounded-lg text-sm">
+            <option value="low" selected>low (快/省钱)</option>
+            <option value="medium">medium</option>
+            <option value="high">high (慢/最佳)</option>
+            <option value="auto">auto</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">数量 N</label>
+          <input id="n" type="number" min="1" max="10" value="1" class="field w-full px-3 py-2.5 rounded-lg text-sm" />
+        </div>
+        <div id="formatBlock">
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">输出格式</label>
+          <select id="outputFormat" class="field w-full px-3 py-2.5 rounded-lg text-sm">
+            <option value="">默认</option>
+            <option value="png">png</option>
+            <option value="jpeg">jpeg</option>
+            <option value="webp">webp</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Advanced -->
+      <details class="mt-4 group">
+        <summary class="flex items-center justify-between text-xs text-slate-400 hover:text-slate-200 transition py-2">
+          <span class="font-medium">高级选项</span>
+          <svg class="transition-transform group-open:rotate-180" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="grid grid-cols-2 gap-3 pt-2">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">背景</label>
+            <select id="background" class="field w-full px-3 py-2.5 rounded-lg text-sm">
+              <option value="">默认</option>
+              <option value="auto">auto</option>
+              <option value="transparent">transparent</option>
+              <option value="opaque">opaque</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">压缩 (jpeg/webp)</label>
+            <input id="compression" type="number" min="0" max="100" placeholder="0-100" class="field w-full px-3 py-2.5 rounded-lg text-sm" />
+          </div>
+        </div>
+      </details>
+
+      <!-- Submit -->
+      <button id="submitBtn"
+        class="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold
+               bg-gradient-to-r from-brand-600 to-pink-500 hover:from-brand-500 hover:to-pink-400
+               text-white transition shadow-glow disabled:opacity-50 disabled:cursor-not-allowed">
+        <svg id="genIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>
+        <span id="btnText">生成图像</span>
+      </button>
+
+      <p id="errorBox" class="hidden mt-3 text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 break-words"></p>
+    </section>
+
+    <!-- Right: results -->
+    <section class="glass rounded-2xl p-5 lg:col-span-3 min-h-[480px] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-slate-200">生成结果</h2>
+        <span id="meta" class="text-[11px] text-slate-500"></span>
+      </div>
+      <div id="resultArea" class="flex-1 flex items-center justify-center">
+        <div class="text-center text-slate-500">
+          <div class="mx-auto w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-3">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+          </div>
+          <p class="text-sm">在左侧填好参数,点击「生成图像」开始</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="text-center text-[11px] text-slate-600 mt-8">
+    Built for OpenAI-compatible image API · 兼容 <code class="chip px-1.5 py-0.5 rounded">/v1/images/generations</code> & <code class="chip px-1.5 py-0.5 rounded">/v1/images/edits</code>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    baseUrl: $('baseUrl'),
+    apiKey: $('apiKey'),
+    model: $('model'),
+    toggleKey: $('toggleKey'),
+    eyeIcon: $('eyeIcon'),
+    clearStorage: $('clearStorage'),
+    prompt: $('prompt'),
+    charCount: $('charCount'),
+    clearPrompt: $('clearPrompt'),
+    size: $('size'),
+    quality: $('quality'),
+    n: $('n'),
+    outputFormat: $('outputFormat'),
+    background: $('background'),
+    compression: $('compression'),
+    submitBtn: $('submitBtn'),
+    genIcon: $('genIcon'),
+    btnText: $('btnText'),
+    errorBox: $('errorBox'),
+    resultArea: $('resultArea'),
+    meta: $('meta'),
+    uploadBlock: $('uploadBlock'),
+    uploadLabel: $('uploadLabel'),
+    uploadHint: $('uploadHint'),
+    uploadCounter: $('uploadCounter'),
+    dropZone: $('dropZone'),
+    fileInput: $('fileInput'),
+    thumbList: $('thumbList'),
+  };
+
+  const STORAGE_KEY = 'gpt-image-studio-config-v1';
+  let activeTab = 't2i';
+  let files = []; // selected files
+
+  // ---------- Persistence ----------
+  const ALLOWED_BASE_URLS = [
+    'https://pikachu.claudecode.love',
+    'https://dk.claudecode.love',
+  ];
+  function loadConfig() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const c = JSON.parse(raw);
+      if (c.baseUrl && ALLOWED_BASE_URLS.includes(c.baseUrl)) els.baseUrl.value = c.baseUrl;
+      if (c.apiKey) els.apiKey.value = c.apiKey;
+      if (c.model) els.model.value = c.model;
+    } catch {}
+  }
+  function saveConfig() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      baseUrl: els.baseUrl.value.trim(),
+      apiKey: els.apiKey.value.trim(),
+      model: els.model.value.trim(),
+    }));
+  }
+  ['baseUrl','apiKey','model'].forEach(k => els[k].addEventListener('change', saveConfig));
+  ['apiKey','model'].forEach(k => els[k].addEventListener('input', saveConfig));
+  els.clearStorage.addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEY);
+    els.apiKey.value = '';
+    flashError('已清除本地保存的配置');
+  });
+  loadConfig();
+
+  if (location.protocol === 'file:') {
+    const w = document.getElementById('fileWarn');
+    if (w) w.classList.remove('hidden');
+  }
+
+  // ---------- UI: prompt counter ----------
+  els.prompt.addEventListener('input', () => {
+    els.charCount.textContent = els.prompt.value.length;
+  });
+  els.clearPrompt.addEventListener('click', () => {
+    els.prompt.value = '';
+    els.charCount.textContent = '0';
+  });
+
+  // ---------- UI: toggle key ----------
+  els.toggleKey.addEventListener('click', () => {
+    els.apiKey.type = els.apiKey.type === 'password' ? 'text' : 'password';
+  });
+
+  // ---------- Tabs ----------
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.dataset.active = 'false');
+      btn.dataset.active = 'true';
+      activeTab = btn.dataset.tab;
+      applyTab();
+    });
+  });
+
+  function applyTab() {
+    const needUpload = activeTab !== 't2i';
+    els.uploadBlock.classList.toggle('hidden', !needUpload);
+    if (activeTab === 'i2i') {
+      els.uploadLabel.textContent = '参考图 (1 张)';
+      els.uploadHint.textContent = ' · 支持 PNG / JPG / WEBP';
+      els.fileInput.multiple = false;
+    } else if (activeTab === 'multi') {
+      els.uploadLabel.textContent = '参考图 (2-N 张)';
+      els.uploadHint.textContent = ' · 多张图片融合';
+      els.fileInput.multiple = true;
+    }
+    files = [];
+    renderThumbs();
+  }
+  applyTab();
+
+  // ---------- Upload ----------
+  els.fileInput.addEventListener('change', e => {
+    const list = Array.from(e.target.files || []);
+    if (activeTab === 'i2i') files = list.slice(0, 1);
+    else files = files.concat(list);
+    renderThumbs();
+    els.fileInput.value = '';
+  });
+
+  ;['dragenter','dragover'].forEach(ev => {
+    els.dropZone.addEventListener(ev, e => { e.preventDefault(); els.dropZone.classList.add('dragover'); });
+  });
+  ;['dragleave','drop'].forEach(ev => {
+    els.dropZone.addEventListener(ev, e => { e.preventDefault(); els.dropZone.classList.remove('dragover'); });
+  });
+  els.dropZone.addEventListener('drop', e => {
+    const list = Array.from(e.dataTransfer.files || []).filter(f => f.type.startsWith('image/'));
+    if (activeTab === 'i2i') files = list.slice(0, 1);
+    else files = files.concat(list);
+    renderThumbs();
+  });
+
+  function renderThumbs() {
+    els.thumbList.innerHTML = '';
+    if (!files.length) {
+      els.uploadCounter.textContent = '未选择文件';
+      return;
+    }
+    els.uploadCounter.textContent = `已选 ${files.length} 张`;
+    files.forEach((f, idx) => {
+      const url = URL.createObjectURL(f);
+      const card = document.createElement('div');
+      card.className = 'relative group rounded-lg overflow-hidden img-card aspect-square';
+      card.innerHTML = `
+        <img src="${url}" class="w-full h-full object-cover" />
+        <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+          <button data-idx="${idx}" class="del-thumb px-2 py-1 text-[11px] rounded bg-rose-500/90 text-white">移除</button>
+        </div>
+        <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent text-[10px] text-white px-1.5 py-1 truncate">${f.name}</div>
+      `;
+      els.thumbList.appendChild(card);
+    });
+    els.thumbList.querySelectorAll('.del-thumb').forEach(b => {
+      b.addEventListener('click', e => {
+        e.preventDefault();
+        const i = parseInt(b.dataset.idx, 10);
+        files.splice(i, 1);
+        renderThumbs();
+      });
+    });
+  }
+
+  // ---------- Errors ----------
+  function flashError(msg) {
+    els.errorBox.textContent = msg;
+    els.errorBox.classList.remove('hidden');
+  }
+  function clearError() {
+    els.errorBox.classList.add('hidden');
+    els.errorBox.textContent = '';
+  }
+
+  // ---------- Submit ----------
+  els.submitBtn.addEventListener('click', onSubmit);
+
+  async function onSubmit() {
+    clearError();
+    const baseUrl = els.baseUrl.value.trim().replace(/\/+$/, '');
+    const apiKey = els.apiKey.value.trim();
+    const model = els.model.value.trim() || 'gpt-image-2';
+    const prompt = els.prompt.value.trim();
+
+    if (!baseUrl) return flashError('请选择 Base URL');
+    if (!ALLOWED_BASE_URLS.includes(baseUrl)) {
+      return flashError('Base URL 不在允许列表中,仅支持: ' + ALLOWED_BASE_URLS.join(' / '));
+    }
+    if (!apiKey) return flashError('请填写 API Key');
+    if (!prompt) return flashError('请输入 Prompt');
+    if (activeTab !== 't2i' && files.length === 0) return flashError('请上传参考图');
+    if (activeTab === 'multi' && files.length < 2) return flashError('多图融合至少需要 2 张图片');
+
+    setLoading(true);
+    const t0 = performance.now();
+
+    try {
+      let resp;
+      if (activeTab === 't2i') {
+        resp = await callGenerations({ baseUrl, apiKey, model, prompt });
+      } else {
+        resp = await callEdits({ baseUrl, apiKey, model, prompt, multi: activeTab === 'multi' });
+      }
+      const ms = Math.round(performance.now() - t0);
+      renderResult(resp, ms);
+    } catch (err) {
+      console.error(err);
+      flashError(err.message || String(err));
+      els.resultArea.innerHTML = '';
+      const empty = document.createElement('div');
+      empty.className = 'text-center text-slate-500';
+      empty.innerHTML = '<p class="text-sm">生成失败,请检查上面的错误信息</p>';
+      els.resultArea.appendChild(empty);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function setLoading(on) {
+    els.submitBtn.disabled = on;
+    if (on) {
+      els.btnText.textContent = '生成中...';
+      els.genIcon.outerHTML = '<div id="genIcon" class="spinner"></div>';
+      els.resultArea.innerHTML = `
+        <div class="text-center text-slate-400">
+          <div class="spinner mx-auto mb-3"></div>
+          <p class="text-sm">正在生成图像,请稍候...</p>
+          <p class="text-[11px] text-slate-500 mt-1">高质量大图可能需要 30-90 秒</p>
+        </div>`;
+    } else {
+      els.btnText.textContent = '生成图像';
+      const old = $('genIcon');
+      if (old && old.classList.contains('spinner')) {
+        old.outerHTML = '<svg id="genIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>';
+      }
+    }
+    // refresh ref since we replace the node
+    els.genIcon = $('genIcon');
+  }
+
+  function commonParamsForJson() {
+    const body = {
+      size: els.size.value,
+      quality: els.quality.value,
+      n: Math.max(1, Math.min(10, parseInt(els.n.value || '1', 10))),
+    };
+    if (els.outputFormat.value) body.output_format = els.outputFormat.value;
+    if (els.background.value) body.background = els.background.value;
+    const cmp = els.compression.value.trim();
+    if (cmp !== '') body.output_compression = parseInt(cmp, 10);
+    return body;
+  }
+  function commonParamsForForm(fd) {
+    fd.append('size', els.size.value);
+    fd.append('quality', els.quality.value);
+    fd.append('n', Math.max(1, Math.min(10, parseInt(els.n.value || '1', 10))).toString());
+    if (els.outputFormat.value) fd.append('output_format', els.outputFormat.value);
+    if (els.background.value) fd.append('background', els.background.value);
+    const cmp = els.compression.value.trim();
+    if (cmp !== '') fd.append('output_compression', cmp);
+  }
+
+  function buildEndpoint(baseUrl, path) {
+    // When loaded via the local proxy server, route through same-origin and
+    // pass the upstream base via X-Target-Base. Avoids browser CORS issues.
+    const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+    const sameOrigin = isHttp;
+    if (sameOrigin) return { url: path, viaProxy: true };
+    return { url: `${baseUrl}${path}`, viaProxy: false };
+  }
+
+  async function callGenerations({ baseUrl, apiKey, model, prompt }) {
+    const body = { model, prompt, ...commonParamsForJson() };
+    const ep = buildEndpoint(baseUrl, '/v1/images/generations');
+    const headers = {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    };
+    if (ep.viaProxy) headers['X-Target-Base'] = baseUrl;
+    const res = await fetch(ep.url, { method: 'POST', headers, body: JSON.stringify(body) });
+    return parseResponse(res);
+  }
+
+  async function callEdits({ baseUrl, apiKey, model, prompt, multi }) {
+    const fd = new FormData();
+    fd.append('model', model);
+    fd.append('prompt', prompt);
+    if (multi) {
+      files.forEach(f => fd.append('image[]', f, f.name));
+    } else {
+      fd.append('image', files[0], files[0].name);
+    }
+    commonParamsForForm(fd);
+    const ep = buildEndpoint(baseUrl, '/v1/images/edits');
+    const headers = { 'Authorization': `Bearer ${apiKey}` };
+    if (ep.viaProxy) headers['X-Target-Base'] = baseUrl;
+    const res = await fetch(ep.url, { method: 'POST', headers, body: fd });
+    return parseResponse(res);
+  }
+
+  async function parseResponse(res) {
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch {}
+    if (!res.ok) {
+      const msg = json?.error?.message || json?.message || text || `HTTP ${res.status}`;
+      throw new Error(`[${res.status}] ${msg}`);
+    }
+    if (!json) throw new Error('返回内容不是有效的 JSON');
+    return json;
+  }
+
+  // ---------- Render ----------
+  function renderResult(json, ms) {
+    const data = Array.isArray(json.data) ? json.data : [];
+    if (!data.length) {
+      flashError('返回中没有图像数据');
+      return;
+    }
+    els.meta.textContent = `${data.length} 张 · ${ms} ms`;
+    els.resultArea.innerHTML = '';
+
+    const grid = document.createElement('div');
+    grid.className = `grid gap-4 w-full ${data.length === 1 ? 'grid-cols-1' : data.length === 2 ? 'grid-cols-2' : 'grid-cols-2 lg:grid-cols-3'}`;
+
+    data.forEach((item, idx) => {
+      const src = item.url
+        ? item.url
+        : item.b64_json
+          ? `data:image/png;base64,${item.b64_json}`
+          : null;
+      if (!src) return;
+
+      const card = document.createElement('div');
+      card.className = 'img-card rounded-xl overflow-hidden flex flex-col';
+      card.innerHTML = `
+        <div class="relative bg-black/40 flex items-center justify-center">
+          <img src="${src}" class="w-full h-auto object-contain max-h-[70vh]" alt="result-${idx+1}" />
+        </div>
+        <div class="flex items-center justify-between p-2.5 bg-white/[0.02]">
+          <span class="text-[11px] text-slate-400">#${idx + 1}</span>
+          <div class="flex items-center gap-2">
+            <button class="open-new text-[11px] px-2 py-1 rounded chip text-slate-200 hover:text-white">查看</button>
+            <a class="text-[11px] px-2 py-1 rounded bg-brand-600 hover:bg-brand-500 text-white" href="${src}" download="image-${Date.now()}-${idx+1}.png">下载</a>
+          </div>
+        </div>
+      `;
+      card.querySelector('.open-new').addEventListener('click', () => {
+        const w = window.open();
+        if (w) w.document.write(`<title>image-${idx+1}</title><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="${src}" style="max-width:100%;max-height:100vh"/></body>`);
+      });
+      grid.appendChild(card);
+    });
+    els.resultArea.appendChild(grid);
+  }
+})();
+</script>
+</body>
+</html>
